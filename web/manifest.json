@@ -1,0 +1,9 @@
+{
+  "name": "Thông báo hàng",
+  "short_name": "Thông báo hàng",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#c7105e",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}
