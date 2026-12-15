@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thông báo hàng</title>
+<meta name="theme-color" content="#c7105e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Thông báo hàng">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--brand:#c7105e;--bg:light-dark(#fff,#16070e);--card:light-dark(#fff,#24101a);--ink:light-dark(#1d0b13,#f7e9ef);--mute:light-dark(#6f5560,#c3a5b2);--line:light-dark(#f0dbe4,#3a1d2a);--ok:#16a34a;--no:light-dark(#9c8a92,#8d7480)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,-apple-system,sans-serif;overflow-x:clip}
+header{background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 22px) 20px 26px}
+header .in,main{max-width:720px;margin:0 auto}
+h1{margin:0;font-size:15px;font-weight:600;opacity:.85}
+#big{margin:6px 0 4px;font-size:40px;line-height:1.05;font-weight:800}
+#when{margin:0;font-size:15px;opacity:.9}
+header.have{background:var(--ok)}
+main{padding:18px 16px calc(env(safe-area-inset-bottom) + 30px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:16px}
+.card img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;background:var(--line)}
+.body{padding:14px 16px 16px}
+h2{margin:0 0 8px;font-size:20px;line-height:1.2}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row b{font-weight:600}.row small{display:block;color:var(--mute);font-size:14px}
+.pill{flex:none;font-size:14px;font-weight:600;padding:4px 12px;border-radius:99px;background:var(--line);color:var(--no)}
+.pill.on{background:var(--ok);color:#fff}
+.buy{display:block;text-align:center;margin-top:12px;padding:12px;border-radius:12px;background:var(--brand);color:#fff;font-weight:600;text-decoration:none}
+.err{color:#d97706;font-size:14px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 18px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,.buy:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.note{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header id="top"><div class="in">
+  <h1>Thông báo hàng · Hoa Ban Food</h1>
+  <p id="big">Đang tải…</p>
+  <p id="when"></p>
+</div></header>
+<main>
+  <div class="tools">
+    <button id="reload">Tải lại</button>
+    <button id="bell">Bật chuông khi có hàng</button>
+  </div>
+  <div id="list"></div>
+  <p class="note">Máy chủ GitHub kiểm tra hàng khoảng 10 phút một lần, trang này tự cập nhật mỗi phút. Để mở nhanh trên iPhone: bấm nút Chia sẻ trong Safari, chọn “Thêm vào MH chính”.</p>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vnd = n => n ? n.toLocaleString('vi-VN') + 'đ' : '';
+let seen = null, bellOn = false, ctx = null;
+
+function ago(d){
+  const m = Math.round((Date.now() - d) / 60000);
+  if (m < 1) return 'vừa xong';
+  if (m < 60) return m + ' phút trước';
+  return Math.floor(m / 60) + ' giờ ' + (m % 60) + ' phút trước';
+}
+
+function ring(){
+  if (!ctx) return;
+  let t = ctx.currentTime;
+  for (let i = 0; i < 6; i++) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = i % 2 ? 660 : 880;
+    g.gain.setValueAtTime(.4, t); g.gain.exponentialRampToValueAtTime(.001, t + .35);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + .36);
+    t += .4;
+  }
+}
+
+function render(d){
+  const ps = d.products || [];
+  const have = ps.filter(p => p.inStock);
+  const top = $('top');
+  top.classList.toggle('have', have.length > 0);
+  $('big').textContent = have.length ? 'CÓ HÀNG RỒI!' : 'Chưa có hàng';
+  const t = new Date(d.checkedAt);
+  $('when').textContent = (have.length ? have.map(p => p.title).join(', ') + ' · ' : 'Đang canh ' + ps.length + ' sản phẩm · ')
+    + 'kiểm tra lúc ' + t.toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'}) + ' (' + ago(t) + ')';
+  document.title = (have.length ? '✔ CÓ HÀNG · ' : '') + 'Thông báo hàng';
+
+  $('list').innerHTML = ps.map(p => `
+    <article class="card">
+      ${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : ''}
+      <div class="body">
+        <h2>${esc(p.title)}</h2>
+        ${p.error ? `<p class="err">Không tải được trang lần này, sẽ thử lại.</p>` : ''}
+        ${(p.variants || []).map(v => `
+          <div class="row"><span><b>${esc(v.name)}</b><small>${esc(vnd(v.price))}</small></span>
+          <span class="pill ${v.inStock ? 'on' : ''}">${v.inStock ? 'Còn hàng' : 'Hết hàng'}</span></div>`).join('')}
+        <a class="buy" href="${esc(p.url)}" target="_blank" rel="noopener">Mở trang mua</a>
+      </div>
+    </article>`).join('');
+
+  const keys = ps.flatMap(p => (p.variants || []).filter(v => v.inStock).map(v => p.url + '#' + v.key));
+  if (seen && keys.some(k => !seen.includes(k)) && bellOn) ring();
+  seen = keys;
+}
+
+async function load(){
+  try {
+    const r = await fetch('status.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+  } catch (e) {
+    $('big').textContent = 'Chưa có dữ liệu';
+    $('when').textContent = 'Không đọc được kết quả kiểm tra, sẽ thử lại sau 1 phút.';
+  }
+}
+
+$('reload').addEventListener('click', load);
+$('bell').addEventListener('click', () => {
+  bellOn = !bellOn;
+  if (bellOn && !ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (ctx && ctx.state === 'suspended') ctx.resume();
+  $('bell').classList.toggle('on', bellOn);
+  $('bell').textContent = bellOn ? 'Chuông đang bật (giữ trang mở)' : 'Bật chuông khi có hàng';
+  if (bellOn) ring();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+load();
+setInterval(load, 60000);
+}
+</script>
+</body>
+</html>
