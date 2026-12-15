@@ -32,24 +32,30 @@ jobs:
 
       - name: Kiem tra hoabanfood.com
         id: run
+        continue-on-error: true
         shell: pwsh
         env:
           PREV_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/status.json
         run: ./check.ps1
 
       - name: Chep trang web
+        continue-on-error: true
         run: cp -r web/. site/
 
       - uses: actions/configure-pages@v5
+        continue-on-error: true
       - uses: actions/upload-pages-artifact@v3
+        continue-on-error: true
         with:
           path: site
       - name: Dang trang
         id: deploy
+        continue-on-error: true
         uses: actions/deploy-pages@v4
 
       # GitHub tu tat lich chay neu repo im lang 60 ngay -> thinh thoang tao 1 commit rong
       - name: Giu lich chay song
+        continue-on-error: true
         run: |
           last=$(git log -1 --format=%ct)
           if [ $(( $(date +%s) - last )) -gt 4320000 ]; then
